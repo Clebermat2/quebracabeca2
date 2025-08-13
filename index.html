@@ -1,0 +1,410 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Quebra-cabeça da UEx</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f0f4f8;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            margin: 0;
+            padding: 2rem;
+            box-sizing: border-box;
+        }
+        
+        .main-content {
+            display: flex;
+            flex-direction: column;
+            gap: 2rem;
+            max-width: 900px;
+            width: 100%;
+        }
+
+        .puzzle-container {
+            display: flex;
+            flex-direction: column;
+            gap: 2rem;
+            flex: 1;
+            background-color: #fff;
+            padding: 2rem;
+            border-radius: 1.5rem;
+            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.1);
+            text-align: center;
+        }
+        
+        .puzzle-board {
+            width: 100%;
+            min-height: 150px;
+            border: 4px dashed #cbd5e1;
+            border-radius: 1rem;
+            display: flex;
+            justify-content: flex-start;
+            align-items: center;
+            padding: 0;
+            background-color: #f8fafc;
+            position: relative;
+            transition: all 0.3s ease;
+            overflow: hidden;
+        }
+
+        .puzzle-board.drag-over {
+            background-color: #e2e8f0;
+            border-color: #94a3b8;
+        }
+        
+        .puzzle-board-final {
+            width: 100%;
+            height: 150px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            position: relative;
+            background-color: #10b981;
+            border-radius: 1rem;
+            overflow: hidden;
+            border: 4px solid #10b981;
+            transition: all 0.5s ease-in-out;
+            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.2);
+        }
+        
+        .pieces-container {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: center;
+            gap: 1rem;
+            padding-top: 1rem;
+        }
+
+        .puzzle-piece {
+            background-color: #3b82f6;
+            color: #fff;
+            padding: 1rem;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+            cursor: grab;
+            transition: transform 0.2s ease, opacity 0.2s ease, background-color 0.2s ease;
+            text-align: center;
+            font-weight: 600;
+            width: 150px;
+            height: 80px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            position: relative;
+            z-index: 10;
+            clip-path: polygon(0 0, 80% 0, 85% 20%, 80% 40%, 100% 50%, 80% 60%, 85% 80%, 80% 100%, 0 100%);
+        }
+        
+        .puzzle-piece.wrong-piece {
+            background-color: #ef4444;
+            animation: shake 0.5s;
+            cursor: not-allowed;
+        }
+
+        .puzzle-piece:active {
+            cursor: grabbing;
+        }
+
+        .placed-piece-segment {
+            width: 150px;
+            height: 150px;
+            background-color: #10b981;
+            color: #fff;
+            text-shadow: 1px 1px 2px rgba(0, 0, 0, 0.5);
+            font-weight: 600;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            position: relative;
+            transition: all 0.5s ease-in-out;
+            opacity: 1;
+        }
+        
+        .congratulations-message {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            color: #fff;
+            font-size: 1.5rem;
+            font-weight: bold;
+            text-shadow: 1px 1px 2px rgba(0, 0, 0, 0.2);
+            display: none;
+            width: 100%;
+            text-align: center;
+            z-index: 20;
+        }
+        
+        @keyframes shake {
+            0% { transform: translateX(0); }
+            25% { transform: translateX(-5px); }
+            50% { transform: translateX(5px); }
+            75% { transform: translateX(-5px); }
+            100% { transform: translateX(0); }
+        }
+
+        .controls {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            gap: 1rem;
+            margin-top: 1rem;
+        }
+
+        .restart-button {
+            padding: 0.75rem 1.5rem;
+            border-radius: 0.75rem;
+            background-color: #f97316;
+            color: #fff;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background-color 0.2s ease, transform 0.1s ease;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+            border: none;
+        }
+
+        .restart-button:hover {
+            background-color: #ea580c;
+            transform: translateY(-2px);
+        }
+
+        .restart-button:active {
+            transform: translateY(0);
+        }
+        
+        .celebration-container {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            overflow: hidden;
+            z-index: 30;
+        }
+
+        .confetti {
+            position: absolute;
+            width: 10px;
+            height: 10px;
+            background-color: #ffeb3b;
+            animation: confetti-fall 2s linear forwards;
+            opacity: 0;
+        }
+        
+        @keyframes confetti-fall {
+            0% {
+                transform: translateY(-100vh) rotate(0deg);
+                opacity: 1;
+            }
+            100% {
+                transform: translateY(100vh) rotate(720deg);
+                opacity: 0.5;
+            }
+        }
+
+        @media (max-width: 1024px) {
+            .main-content {
+                flex-direction: column;
+            }
+        }
+        @media (max-width: 640px) {
+            .puzzle-board {
+                height: auto;
+                min-height: 250px;
+                display: block;
+            }
+            .puzzle-piece {
+                width: 100%;
+                clip-path: none;
+                border-radius: 0.75rem;
+                margin-bottom: 1rem;
+            }
+            .puzzle-piece.placed {
+                left: 0;
+                margin-bottom: 1rem;
+            }
+        }
+    </style>
+</head>
+<body>
+
+    <div class="main-content">
+        <div class="puzzle-container">
+            <h1 class="text-3xl font-bold text-gray-800 mb-2">Montando o Quebra-Cabeça da UEx</h1>
+            <p class="text-lg text-gray-600 mb-4">Arraste as peças na ordem correta para montar sua associação completa.</p>
+            
+            <div id="puzzleBoard" class="puzzle-board">
+                <!-- Peças encaixadas vão aqui -->
+            </div>
+
+            <div id="piecesContainer" class="pieces-container">
+                <!-- As peças do quebra-cabeça serão adicionadas dinamicamente aqui -->
+            </div>
+
+            <div class="controls">
+                <button id="restartButton" class="restart-button">Reiniciar Jogo</button>
+            </div>
+        </div>
+    </div>
+    
+    <div id="celebrationContainer" class="celebration-container"></div>
+
+    <script>
+        // Array de objetos com os itens do quebra-cabeça na ordem correta
+        const puzzleItems = [
+            { id: 'cnpj', text: 'CNPJ Ativo e Regular' },
+            { id: 'estatuto', text: 'Estatuto Social Registrado' },
+            { id: 'ata', text: 'Ata de Eleição da Diretoria' },
+            { id: 'conta', text: 'Conta Bancária Específica' },
+            { id: 'pdde', text: 'Cadastro no PDDEWeb' },
+            { id: 'certidoes', text: 'Certidões Negativas (CND)' }
+        ];
+
+        let placedPiecesCount = 0;
+        const totalPieces = puzzleItems.length;
+
+        const puzzleBoard = document.getElementById('puzzleBoard');
+        const piecesContainer = document.getElementById('piecesContainer');
+        const restartButton = document.getElementById('restartButton');
+        const celebrationContainer = document.getElementById('celebrationContainer');
+
+        // Função para criar e adicionar as peças do quebra-cabeça ao DOM
+        function createPieces() {
+            // Embaralha as peças para que a ordem não seja óbvia no início
+            const shuffledItems = [...puzzleItems].sort(() => Math.random() - 0.5);
+
+            shuffledItems.forEach(item => {
+                const piece = document.createElement('div');
+                piece.id = `piece-${item.id}`;
+                piece.classList.add('puzzle-piece');
+                piece.setAttribute('draggable', 'true');
+                piece.textContent = item.text;
+                piecesContainer.appendChild(piece);
+
+                piece.addEventListener('dragstart', (e) => {
+                    const nextPieceId = `piece-${puzzleItems[placedPiecesCount].id}`;
+                    if (e.target.id === nextPieceId) {
+                        e.dataTransfer.setData('text/plain', e.target.id);
+                        e.dataTransfer.effectAllowed = 'move';
+                        setTimeout(() => e.target.classList.add('opacity-50'), 0);
+                    } else {
+                        e.preventDefault();
+                        e.target.classList.add('wrong-piece');
+                        setTimeout(() => e.target.classList.remove('wrong-piece'), 500);
+                    }
+                });
+
+                piece.addEventListener('dragend', (e) => {
+                    e.target.classList.remove('opacity-50');
+                });
+            });
+        }
+        
+        // Função para mostrar o estado final
+        function showFinalState() {
+            puzzleBoard.innerHTML = '';
+            
+            const finalStateContainer = document.createElement('div');
+            finalStateContainer.classList.add('puzzle-board-final');
+            
+            const congratsText = document.createElement('div');
+            congratsText.classList.add('congratulations-message');
+            congratsText.textContent = '🎉 Parabéns! 🎉';
+            finalStateContainer.appendChild(congratsText);
+            
+            setTimeout(() => {
+                congratsText.style.display = 'flex';
+            }, 500);
+
+            puzzleBoard.appendChild(finalStateContainer);
+            
+            document.querySelector('.puzzle-container').classList.add('flex-col');
+
+            // Inicia a celebração com confetes
+            createConfetti();
+        }
+        
+        function createConfetti() {
+            const colors = ['#ffeb3b', '#e91e63', '#9c27b0', '#4caf50', '#2196f3', '#ff9800'];
+            for (let i = 0; i < 100; i++) {
+                const confetti = document.createElement('div');
+                confetti.classList.add('confetti');
+                confetti.style.left = `${Math.random() * 100}vw`;
+                confetti.style.backgroundColor = colors[Math.floor(Math.random() * colors.length)];
+                confetti.style.animationDelay = `${Math.random() * 2}s`;
+                celebrationContainer.appendChild(confetti);
+            }
+            setTimeout(() => {
+                celebrationContainer.innerHTML = '';
+            }, 5000);
+        }
+
+        // Função para reiniciar o jogo
+        function resetGame() {
+            puzzleBoard.innerHTML = '';
+            piecesContainer.innerHTML = '';
+            placedPiecesCount = 0;
+            puzzleBoard.classList.remove('puzzle-board-final');
+            puzzleBoard.classList.add('puzzle-board');
+            createPieces();
+        }
+
+        // Event listeners para o painel do quebra-cabeça (a área de drop)
+        puzzleBoard.addEventListener('dragover', (e) => {
+            e.preventDefault();
+            e.dataTransfer.dropEffect = 'move';
+            puzzleBoard.classList.add('drag-over');
+        });
+
+        puzzleBoard.addEventListener('dragleave', (e) => {
+            puzzleBoard.classList.remove('drag-over');
+        });
+
+        puzzleBoard.addEventListener('drop', (e) => {
+            e.preventDefault();
+            puzzleBoard.classList.remove('drag-over');
+            
+            const pieceId = e.dataTransfer.getData('text/plain');
+            const draggedPiece = document.getElementById(pieceId);
+            
+            if (draggedPiece && pieceId === `piece-${puzzleItems[placedPiecesCount].id}`) {
+                piecesContainer.removeChild(draggedPiece);
+                
+                const placedPiece = document.createElement('div');
+                placedPiece.classList.add('placed-piece-segment');
+                
+                placedPiece.textContent = draggedPiece.textContent;
+                placedPiece.style.opacity = 1;
+                placedPiece.style.color = '#fff';
+                placedPiece.style.textShadow = '1px 1px 2px rgba(0,0,0,0.5)';
+                placedPiece.style.display = 'flex';
+                placedPiece.style.justifyContent = 'center';
+                placedPiece.style.alignItems = 'center';
+
+                puzzleBoard.appendChild(placedPiece);
+                placedPiecesCount++;
+                
+                if (placedPiecesCount === totalPieces) {
+                    showFinalState();
+                }
+            } else {
+                if (draggedPiece) {
+                    draggedPiece.classList.add('wrong-piece');
+                    setTimeout(() => draggedPiece.classList.remove('wrong-piece'), 500);
+                }
+            }
+        });
+        
+        restartButton.addEventListener('click', resetGame);
+
+        // Inicializa o quebra-cabeça
+        resetGame();
+    </script>
+</body>
+</html>
